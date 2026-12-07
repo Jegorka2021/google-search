@@ -7,7 +7,8 @@ const assets = {
   '/': ['../public/index.html', 'text/html; charset=utf-8'],
   '/app.js': ['../public/app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['../public/style.css', 'text/css; charset=utf-8'],
-  '/export.js': ['./export.js', 'text/javascript; charset=utf-8']
+  '/export.js': ['./export.js', 'text/javascript; charset=utf-8'],
+  '/og.png': ['../public/og.png', 'image/png']
 };
 
 export function makeServer({ apiKey = process.env.SERPER_API_KEY, fetchImpl = fetch } = {}) {
@@ -40,11 +41,12 @@ export function makeServer({ apiKey = process.env.SERPER_API_KEY, fetchImpl = fe
         }
         return send(200, await searchGoogle(url.searchParams.get('q'), { apiKey, fetchImpl }));
       }
-      if (req.method !== 'GET' || !Object.hasOwn(assets, path)) return send(404, { error: 'Nenalezeno.' });
+      // HEAD is allowed for static files: link-preview bots (LinkedIn, Slack) often check a page with HEAD first.
+      if (!['GET', 'HEAD'].includes(req.method) || !Object.hasOwn(assets, path)) return send(404, { error: 'Nenalezeno.' });
       const [file, type] = assets[path];
       const content = await readFile(new URL(file, import.meta.url));
-      res.writeHead(200, { 'Content-Type': type });
-      res.end(content);
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': content.length });
+      res.end(req.method === 'HEAD' ? undefined : content);
     } catch (error) {
       send(error instanceof SearchError ? error.status : 500,
         { error: error instanceof SearchError ? error.message : 'Interní chyba serveru.' });
